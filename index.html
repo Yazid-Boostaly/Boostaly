@@ -29,10 +29,12 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
   <!-- EmailJS -->
-  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
   <script>
-    const EMAILJS_PUBLIC_KEY = "KQyMWgSsJblhcywxD";
-    if (window.emailjs) emailjs.init(EMAILJS_PUBLIC_KEY);
+    const EMAILJS_PUBLIC_KEY = "jDcZJW5SjLHEGIqtC";
+    const EMAILJS_SERVICE_ID = "service_5ino5qs";
+    const EMAILJS_TEMPLATE_ID = "template_76hygqj";
+    if (window.emailjs) emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY });
   </script>
 
   <style>
@@ -406,6 +408,39 @@
       width: 100%; padding: 14px 18px; border: 1.5px solid var(--border-color); border-radius: var(--radius-sm);
       font-family: inherit; font-size: 1rem; background: var(--bg-color); color: var(--text-main); transition: var(--transition);
     }
+    /* Listes déroulantes personnalisées */
+    .cselect { position: relative; }
+    .cselect select { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+    .cselect-btn {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left;
+      padding: 14px 18px; border: 1.5px solid var(--border-color); border-radius: var(--radius-sm); cursor: pointer;
+      font-family: inherit; font-size: 1rem; background: var(--bg-color); color: var(--text-main); transition: var(--transition);
+    }
+    .cselect-btn .cselect-text.placeholder { color: var(--text-muted); }
+    .cselect-btn .cselect-chev { color: var(--primary); font-size: 0.85rem; transition: transform 0.25s var(--ease); }
+    .cselect.open .cselect-chev { transform: rotate(180deg); }
+    .cselect-btn:hover { border-color: #CFC4F5; }
+    .cselect-btn:focus-visible, .cselect.open .cselect-btn { outline: none; border-color: var(--primary); background: #FFF; box-shadow: 0 0 0 4px rgba(108, 71, 255, 0.12); }
+    .cselect.invalid .cselect-btn { border-color: var(--error); }
+    .cselect.valid .cselect-btn { border-color: var(--success); }
+    .cselect-list {
+      position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 6px); margin: 0; padding: 6px; list-style: none;
+      background: #FFF; border: 1px solid var(--border-color); border-radius: 14px; box-shadow: 0 16px 40px rgba(26, 16, 60, 0.14);
+      max-height: 300px; overflow-y: auto; opacity: 0; transform: translateY(-6px) scale(0.98); transform-origin: top;
+      pointer-events: none; transition: opacity 0.18s var(--ease), transform 0.18s var(--ease);
+    }
+    .cselect.open .cselect-list { opacity: 1; transform: none; pointer-events: auto; }
+    .cselect-list li {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 14px; border-radius: 9px;
+      cursor: pointer; font-size: 0.97rem; color: var(--text-main);
+    }
+    .cselect-list li .fa-check { color: var(--primary); opacity: 0; font-size: 0.8rem; }
+    .cselect-list li.active { background: var(--primary-light); }
+    @media (max-width: 600px) { .cselect-list { max-height: 240px; } }
+    .cselect-list li[aria-selected="true"] { color: var(--primary); font-weight: 600; }
+    .cselect-list li[aria-selected="true"] .fa-check { opacity: 1; }
+    .cselect-list::-webkit-scrollbar { width: 8px; }
+    .cselect-list::-webkit-scrollbar-thumb { background: #DCD3F7; border-radius: 8px; }
     select.form-control { appearance: none; cursor: pointer; background-image: linear-gradient(45deg, transparent 50%, var(--primary) 50%), linear-gradient(135deg, var(--primary) 50%, transparent 50%); background-position: calc(100% - 22px) 52%, calc(100% - 16px) 52%; background-size: 6px 6px; background-repeat: no-repeat; padding-right: 44px; }
     .form-control:focus { outline: none; border-color: var(--primary); background: #FFF; box-shadow: 0 0 0 4px rgba(108, 71, 255, 0.12); }
     .form-control.is-valid { border-color: var(--success); }
@@ -554,7 +589,7 @@
 
   <!-- BANDEAU -->
   <div class="top-banner">
-    🧪 Bêta ouverte — Boostaly est gratuit, et le restera. Les 50 premiers membres ont un accès prioritaire. <a href="#beta">Je m'inscris</a>
+    🧪 Bêta ouverte : Boostaly est gratuit, et le restera. Les 50 premiers membres ont un accès prioritaire. <a href="#beta">Je m'inscris</a>
   </div>
 
   <!-- EN-TÊTE -->
@@ -625,7 +660,7 @@
           <div class="founder-avatar" aria-hidden="true"><i class="fa-solid fa-user"></i></div>
           <div>
             <blockquote>« J’avais des idées, mais personne à qui demander de l’aide. »</blockquote>
-            <p>Entre vidéos contradictoires et faux experts, j’avançais seul. J’ai créé Boostaly pour qu’on avance ensemble. — <strong>Le fondateur de Boostaly</strong></p>
+            <p>Entre vidéos contradictoires et faux experts, j’avançais seul. J’ai créé Boostaly pour qu’on avance ensemble.<br><strong>Le fondateur de Boostaly</strong></p>
           </div>
         </div>
       </div>
@@ -653,7 +688,7 @@
         <div class="targets">
           <div class="target reveal"><div class="icon-box"><i class="fa-solid fa-briefcase"></i></div><h3>Entrepreneurs</h3><p>Une marque, un SaaS, un service.</p></div>
           <div class="target reveal reveal-delay-1"><div class="icon-box"><i class="fa-solid fa-play"></i></div><h3>Créateurs</h3><p>Une chaîne, une audience, un média.</p></div>
-          <div class="target reveal reveal-delay-2"><div class="icon-box"><i class="fa-solid fa-code"></i></div><h3>Devs &amp; designers</h3><p>Des produits digitaux à construire.</p></div>
+          <div class="target reveal reveal-delay-2"><div class="icon-box"><i class="fa-solid fa-code"></i></div><h3>Devs et designers</h3><p>Des produits digitaux à construire.</p></div>
           <div class="target reveal reveal-delay-3"><div class="icon-box"><i class="fa-solid fa-graduation-cap"></i></div><h3>Étudiants</h3><p>Un projet à lancer à côté des études.</p></div>
         </div>
         <p class="channels-title reveal">Les espaces d’entraide</p>
@@ -960,6 +995,75 @@
     const ageSelect = document.getElementById('age');
     for (let a = 18; a <= 99; a++) ageSelect.add(new Option(`${a} ans`, String(a)));
 
+    // Listes déroulantes personnalisées (le vrai <select> reste dans le formulaire)
+    function enhanceSelect(sel) {
+      const wrap = document.createElement('div'); wrap.className = 'cselect';
+      sel.parentNode.insertBefore(wrap, sel); wrap.appendChild(sel);
+      sel.tabIndex = -1; sel.setAttribute('aria-hidden', 'true');
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'cselect-btn';
+      btn.id = sel.id + '-btn'; btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false');
+      const lbl = document.querySelector(`label[for="${sel.id}"]`);
+      if (lbl) { lbl.setAttribute('for', btn.id); lbl.id = lbl.id || sel.id + '-label'; btn.setAttribute('aria-labelledby', lbl.id + ' ' + btn.id); }
+      btn.innerHTML = '<span class="cselect-text"></span><i class="fa-solid fa-chevron-down cselect-chev" aria-hidden="true"></i>';
+      const list = document.createElement('ul'); list.className = 'cselect-list'; list.setAttribute('role', 'listbox'); list.tabIndex = -1;
+      wrap.appendChild(btn); wrap.appendChild(list);
+      const opts = [...sel.options].filter((o) => !o.disabled);
+      opts.forEach((o, i) => {
+        const li = document.createElement('li'); li.setAttribute('role', 'option'); li.dataset.value = o.value; li.id = `${sel.id}-opt-${i}`;
+        li.innerHTML = `<span>${o.textContent}</span><i class="fa-solid fa-check" aria-hidden="true"></i>`;
+        li.addEventListener('mousedown', (e) => e.preventDefault());
+        li.addEventListener('mouseenter', () => setActive(i));
+        li.addEventListener('click', () => { choose(i); close(); btn.focus(); });
+        list.appendChild(li);
+      });
+      const items = [...list.children]; let active = -1;
+      function render() {
+        const o = sel.options[sel.selectedIndex]; const t = btn.querySelector('.cselect-text');
+        t.textContent = o ? o.textContent : ''; t.classList.toggle('placeholder', !sel.value);
+        items.forEach((li) => li.setAttribute('aria-selected', String(li.dataset.value === sel.value)));
+        wrap.classList.toggle('invalid', sel.classList.contains('is-invalid'));
+        wrap.classList.toggle('valid', !!sel.value && !sel.classList.contains('is-invalid'));
+      }
+      function setActive(i) {
+        items.forEach((li) => li.classList.remove('active')); active = Math.max(0, Math.min(items.length - 1, i));
+        const li = items[active]; li.classList.add('active'); btn.setAttribute('aria-activedescendant', li.id);
+        const top = li.offsetTop, bottom = top + li.offsetHeight;
+        if (top < list.scrollTop) list.scrollTop = top - 6; else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight + 6;
+      }
+      function choose(i) { sel.value = items[i].dataset.value; sel.dispatchEvent(new Event('change', { bubbles: true })); render(); }
+      function open() {
+        document.querySelectorAll('.cselect.open').forEach((w) => w !== wrap && w._close());
+        wrap.classList.add('open'); btn.setAttribute('aria-expanded', 'true');
+        const cur = items.findIndex((li) => li.dataset.value === sel.value);
+        setActive(cur >= 0 ? cur : 0);
+        if (cur >= 0) list.scrollTop = items[cur].offsetTop - list.clientHeight / 2 + items[cur].offsetHeight / 2;
+      }
+      function close() { wrap.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); btn.removeAttribute('aria-activedescendant'); }
+      wrap._close = close;
+      btn.addEventListener('click', () => (wrap.classList.contains('open') ? close() : open()));
+      let typed = '', typedT;
+      btn.addEventListener('keydown', (e) => {
+        const isOpen = wrap.classList.contains('open');
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!isOpen) open(); else setActive(active + (e.key === 'ArrowDown' ? 1 : -1)); }
+        else if (e.key === 'Home' && isOpen) { e.preventDefault(); setActive(0); }
+        else if (e.key === 'End' && isOpen) { e.preventDefault(); setActive(items.length - 1); }
+        else if ((e.key === 'Enter' || e.key === ' ') && isOpen) { e.preventDefault(); e.stopPropagation(); choose(active); close(); }
+        else if (e.key === 'Escape' && isOpen) { e.preventDefault(); close(); }
+        else if (e.key === 'Tab' && isOpen) { close(); }
+        else if (e.key.length === 1 && /\S/.test(e.key)) {
+          typed += e.key.toLowerCase(); clearTimeout(typedT); typedT = setTimeout(() => (typed = ''), 700);
+          const i = items.findIndex((li) => li.textContent.toLowerCase().startsWith(typed));
+          if (i >= 0) { if (!isOpen) open(); setActive(i); }
+        }
+      });
+      document.addEventListener('click', (e) => { if (!wrap.contains(e.target)) close(); });
+      new MutationObserver(render).observe(sel, { attributes: true, attributeFilter: ['class'] });
+      sel.addEventListener('change', render);
+      sel._cbtn = btn; render();
+    }
+    document.querySelectorAll('#beta-form select').forEach(enhanceSelect);
+    const focusField = (el) => el && (el._cbtn || el).focus();
+
     // Adresse e-mail : format strict (nom@domaine.extension, sans espace ni double point)
     const EMAIL_RE = /^(?!.*\.\.)[A-Za-z0-9](?:[A-Za-z0-9._%+-]{0,62}[A-Za-z0-9])?@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,24}$/;
     const isEmail = (v) => EMAIL_RE.test(v.trim());
@@ -996,7 +1100,7 @@
       }
       if (!ok) {
         const firstBad = steps[n - 1].querySelector('.is-invalid') || steps[n - 1].querySelector('input, select, textarea');
-        firstBad && firstBad.focus();
+        focusField(firstBad);
       }
       return ok;
     }
@@ -1016,7 +1120,7 @@
       submitBtn.hidden = n !== steps.length;
       feedback.className = 'form-feedback';
       const first = steps[n - 1].querySelector('input, select, textarea');
-      if (first) setTimeout(() => first.focus({ preventScroll: true }), 50);
+      if (first) setTimeout(() => (first._cbtn || first).focus({ preventScroll: true }), 50);
     }
 
     nextBtn.addEventListener('click', () => { if (validateStep(current)) showStep(current + 1); });
@@ -1066,7 +1170,17 @@
       submitBtn.innerHTML = 'Envoi en cours… <i class="fa-solid fa-spinner fa-spin"></i>';
       showFeedback('Inscription en cours…', 'info');
 
-      emailjs.sendForm('service_rjy03je', 'template_48k5kcd', this)
+      const val = (id) => (document.getElementById(id).value || '').trim();
+      const params = {
+        prenom: val('prenom'), age: val('age'), email: val('email'),
+        discord: val('discord') || 'Non renseigné', projet: val('projet'), besoin: val('besoin'),
+        attentes: document.getElementById('attentes_resume').value,
+        attentes_resume: document.getElementById('attentes_resume').value,
+        rgpd_consent: 'Oui',
+        from_name: val('prenom'), reply_to: val('email'), user_email: val('email')
+      };
+
+      emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, params)
         .then(() => {
           const prenom = document.getElementById('prenom').value.trim();
           document.getElementById('success-title').textContent = `Bienvenue, ${prenom} ! 🎉`;
@@ -1075,10 +1189,15 @@
           stepCounter.style.display = 'none';
           document.getElementById('form-success').classList.add('visible');
           form.reset();
+          form.querySelectorAll('select').forEach((s) => s.dispatchEvent(new Event('change')));
         })
         .catch((err) => {
-          console.error("Erreur lors de l'envoi EmailJS :", err);
-          showFeedback("Oups, une erreur technique est survenue. Réessaie dans quelques instants.", 'error');
+          // Détail technique pour toi (F12 > Console) : statut + raison exacte renvoyée par EmailJS
+          console.error("Erreur EmailJS :", err && err.status, err && err.text, err);
+          let msg = "Oups, une erreur technique est survenue. Réessaie dans quelques instants.";
+          if (err && err.status === 0) msg = "Connexion impossible. Vérifie ta connexion internet puis réessaie.";
+          if (err && err.status === 429) msg = "Trop de demandes en même temps. Réessaie dans une minute.";
+          showFeedback(msg, 'error');
         })
         .finally(() => {
           submitBtn.disabled = false;
