@@ -133,11 +133,26 @@ language sql security definer set search_path = '' as $$
   delete from prive.annonces where membre = auth.uid() and genre = 'post' and ref = quel::text;
 $$;
 
+-- « Karim a répondu », « Karim et Léa ont répondu », « Karim, Léa et 2 autres ont répondu » : auteurs des dernières réponses non vues.
+create or replace function prive.qui_a_repondu(quel bigint, proprio uuid, nb integer) returns text
+language sql stable set search_path = '' as $$
+  with d as (
+    select r.auteur, p.prenom, p.statut, r.id from public.reponses r join public.profils p on p.id = r.auteur
+    where r.post_id = quel and r.auteur <> proprio
+      and not exists (select 1 from public.blocages b where b.bloqueur = proprio and b.bloque = r.auteur)
+    order by r.id desc limit nb
+  ), g as (select prenom, row_number() over (order by max(id) desc) as rang from d where statut = 'valide' group by auteur, prenom),
+  t as (select count(*) as n, max(prenom) filter (where rang = 1) as a, max(prenom) filter (where rang = 2) as b from g)
+  select case when n = 1 then a || ' a répondu' when n = 2 then a || ' et ' || b || ' ont répondu'
+              when n = 3 then a || ', ' || b || ' et 1 autre ont répondu'
+              when n > 3 then a || ', ' || b || ' et ' || (n - 2) || ' autres ont répondu' end from t
+$$;
+
 -- Lancée toutes les 5 minutes : un seul mail par membre, qui regroupe ce qu'il n'a pas vu depuis au moins 5 minutes.
 -- Rien n'est renvoyé sur un même post ou une même conversation tant qu'il n'est pas revenu les lire.
 create or replace function prive.alertes() returns integer
 language plpgsql security definer set search_path = '' as $$
-declare m record; x record; corps text; n integer; total integer := 0; sujet text; lien text; site text := prive.reglage('site');
+declare m record; x record; qui text; corps text; n integer; total integer := 0; sujet text; lien text; site text := prive.reglage('site');
 begin
   if not pg_try_advisory_xact_lock(724001) then return 0; end if;
   delete from prive.envois where le < now() - interval '30 days';
@@ -164,10 +179,14 @@ begin
       order by rang, quand desc
     loop
       continue when exists (select 1 from prive.annonces a where a.membre = m.id and a.genre = x.genre and a.ref = x.ref);
+      if x.genre = 'post' then
+        qui := prive.qui_a_repondu(x.ref::bigint, m.id, x.nb);
+        continue when qui is null;
+      end if;
       n := n + 1;
       if x.genre = 'post' then
-        corps := corps || '<p style="margin:0 0 12px"><b>' || x.nb || case when x.nb > 1 then ' nouvelles réponses' else ' nouvelle réponse' end || '</b> à ton post « ' || prive.html(x.texte) || ' »</p>';
-        if n = 1 then sujet := case when x.nb > 1 then x.nb || ' réponses' else 'Une réponse' end || ' à ton post « ' || x.texte || ' »'; lien := site || '#post-' || x.ref; end if;
+        corps := corps || '<p style="margin:0 0 12px"><b>' || prive.html(qui) || '</b> à ton post « ' || prive.html(x.texte) || ' »' || case when x.nb > 1 then ' (' || x.nb || ' nouvelles réponses)' else '' end || '</p>';
+        if n = 1 then sujet := qui || ' à ton post « ' || x.texte || ' »'; lien := site || '#post-' || x.ref; end if;
       else
         corps := corps || '<p style="margin:0 0 12px"><b>' || prive.html(x.texte) || '</b> t’a envoyé ' || case when x.nb > 1 then x.nb || ' messages privés' else 'un message privé' end || '</p>';
         if n = 1 then sujet := x.texte || ' t’a écrit sur Boostaly'; lien := site || '#messages'; end if;
