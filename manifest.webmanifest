@@ -1,0 +1,16 @@
+{
+  "name": "Boostaly",
+  "short_name": "Boostaly",
+  "description": "L'entraide entre les personnes ambitieuses.",
+  "lang": "fr",
+  "id": "./espace.html",
+  "start_url": "./espace.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FAF8FC",
+  "theme_color": "#FFFFFF",
+  "icons": [
+    { "src": "icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

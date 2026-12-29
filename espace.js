@@ -38,7 +38,9 @@ const ICONS = {
   out: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
   send: 'M12 19V5M5 12l7-7 7 7',
   back: 'M15 18l-6-6 6-6',
-  more: 'M12 5.5v.01M12 12v.01M12 18.5v.01'
+  more: 'M12 5.5v.01M12 12v.01M12 18.5v.01',
+  plus: 'M12 5v14M5 12h14',
+  themes: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4'
 };
 function icon(name) {
   const NS = 'http://www.w3.org/2000/svg';
@@ -353,6 +355,15 @@ async function countTodo() {
   } catch (e) { console.error(e); }
 }
 
+// Barre du haut, sur téléphone seulement : titre de l'écran, retour et action.
+function drawTop() {
+  const v = S.view, p = S.peer, ready = (S.me.themes || []).length > 0, sub = v === 'entraide' && p && ready;
+  const title = v === 'entraide' ? (!ready ? 'Tes thèmes' : p === 'themes' ? 'Tes thèmes' : p === 'nouveau' ? 'Nouveau post' : p ? 'Post' : 'Entraide')
+    : { messages: 'Messages', membres: 'Membres', profil: 'Ton profil', admin: 'Admin' }[v];
+  const logo = document.querySelector('#gate .brand img').cloneNode();
+  $('top').replaceChildren(sub ? h('button', { class: 'ic', 'aria-label': 'Retour aux posts', onclick: () => go('entraide') }, icon('back')) : logo, h('h1', {}, title),
+    ...(v === 'entraide' && !p && ready ? [h('button', { class: 'act', onclick: () => go('entraide', 'themes') }, icon('themes'), 'Thèmes')] : []));
+}
 function drawNav() {
   const unread = S.convs.reduce((a, c) => a + Number(c.non_lus), 0);
   const total = unread + S.news;
@@ -374,7 +385,7 @@ addEventListener('popstate', (e) => { if (S.me && e.state && !$('app').hidden) s
 function show(view, peer) {
   S.view = view; S.peer = peer; refs = {};
   document.body.classList.toggle('talk', view === 'messages' && !!peer);
-  drawNav();
+  drawNav(); drawTop();
   $('view').replaceChildren({ entraide: viewHelp, messages: viewChat, membres: viewMembers, profil: viewProfile, admin: viewAdmin }[view]());
   $('view').scrollTop = 0;
   if (view === 'messages' && peer) openThread(peer);
@@ -414,7 +425,7 @@ function guide() {
     box.replaceChildren(closed ? h('button', { class: 'link', onclick: () => set(false) }, 'Comment ça marche ?')
       : h('section', { class: 'guide', 'aria-label': 'Comment demander de l’aide' }, h('h2', {}, 'Un problème sur ton projet ? Crée un post'),
         h('ol', {}, step(1, 'Clique sur « Nouveau post »', 'Un post par problème, c’est plus simple pour te répondre.'),
-          step(2, 'Choisis le bon thème', 'Celui qui correspond à ton problème. Il n’est pas dans la liste ? Ajoute-le avec « Changer mes thèmes ».'),
+          step(2, 'Choisis le bon thème', 'Celui qui correspond à ton problème. Il n’est pas dans la liste ? Ajoute-le en changeant tes thèmes, en haut.'),
           step(3, 'Explique ce qui te bloque', 'Où tu en es, et ce que tu as déjà essayé. Tu reçois un mail quand on te répond.')),
         h('p', { class: 'hint' }, 'Tu n’as pas de question ? Réponds à un post, ton expérience peut débloquer quelqu’un.'),
         h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => go('entraide', 'nouveau') }, 'Créer mon post'), h('button', { class: 'btn soft', onclick: () => set(true) }, 'J’ai compris'))));
@@ -427,10 +438,10 @@ function viewFeed() {
   refs.feed = h('div', { class: 'feed' }, h('p', { class: 'hint' }, 'Chargement…'));
   const chip = (v, label) => h('button', { class: 'chip', 'aria-pressed': String(S.theme === v), onclick: () => { S.theme = v; show('entraide', null); } }, label);
   loadFeed();
-  return h('div', { class: 'page mid' }, h('div', { class: 'headrow' }, h('div', {}, h('h1', {}, 'Entraide'), h('p', { class: 'sub' }, 'Pose ta question, ou débloque quelqu’un.')),
+  return h('div', { class: 'page mid feedpage' }, h('button', { class: 'fab', onclick: () => go('entraide', 'nouveau') }, icon('plus'), 'Nouveau post'), h('div', { class: 'headrow' }, h('div', {}, h('h1', {}, 'Entraide'), h('p', { class: 'sub' }, 'Pose ta question, ou débloque quelqu’un.')),
     h('button', { class: 'btn', onclick: () => go('entraide', 'nouveau') }, 'Nouveau post')),
     guide(),
-    h('div', { class: 'chips' }, mine.length > 1 && chip('', 'Tous mes thèmes'), mine.map((t) => mine.length > 1 ? chip(t, t) : tag(t)), h('button', { class: 'link', onclick: () => go('entraide', 'themes') }, 'Changer mes thèmes')), refs.feed);
+    h('div', { class: 'chips' }, mine.length > 1 && chip('', 'Tous mes thèmes'), mine.map((t) => mine.length > 1 ? chip(t, t) : tag(t)), h('button', { class: 'link changer', onclick: () => go('entraide', 'themes') }, 'Changer mes thèmes')), refs.feed);
 }
 async function loadFeed(before) {
   const box = refs.feed, themes = S.theme ? [S.theme] : S.me.themes;
@@ -447,7 +458,7 @@ async function loadFeed(before) {
     if (list.length === 30) box.append(h('button', { class: 'btn soft', onclick: () => loadFeed(list[29].actif_le) }, 'Voir plus de posts'));
   } catch (e) { if (refs.feed === box) box.replaceChildren(h('p', { class: 'msg err' }, errorText(e))); }
 }
-const back = () => h('button', { class: 'link', onclick: () => go('entraide') }, 'Retour aux posts');
+const back = () => h('button', { class: 'link backlink', onclick: () => go('entraide') }, 'Retour aux posts');
 function viewNewPost() {
   const d = S.newPost, keep = (k) => (e) => { d[k] = e.target.value; };
   const theme = d.theme || S.theme || S.me.themes[0];
@@ -460,13 +471,13 @@ function viewNewPost() {
 }
 function viewPost(id) {
   refs.post = h('div', {}, h('p', { class: 'hint' }, 'Chargement…')); refs.reps = h('div', { class: 'reps' });
-  const area = h('textarea', { rows: 3, maxlength: 2000, required: true, 'aria-label': 'Ta réponse', placeholder: 'Ta réponse', value: S.repDrafts[id] || '', oninput: () => { S.repDrafts[id] = area.value; } });
-  refs.repForm = h('div', { hidden: true }, form('Répondre', [h('div', { class: 'field' }, area)], async () => {
+  const area = h('textarea', { rows: 3, maxlength: 2000, required: true, 'aria-label': 'Ta réponse', placeholder: 'Ta réponse', value: S.repDrafts[id] || '', oninput: () => { S.repDrafts[id] = area.value; if (phone.matches) { area.style.height = 'auto'; area.style.height = area.scrollHeight + 2 + 'px'; } } });
+  refs.repForm = h('div', { class: 'replybar', hidden: true }, form('Répondre', [h('div', { class: 'field' }, area)], async () => {
     const t = area.value.trim(); if (!t) return;
-    await api.reply(id, t); area.value = ''; delete S.repDrafts[id]; await loadPost(id);
+    await api.reply(id, t); area.value = ''; area.style.height = ''; delete S.repDrafts[id]; await loadPost(id); $('view').scrollTop = $('view').scrollHeight;
   }));
   loadPost(id);
-  return h('div', { class: 'page mid' }, back(), refs.post, refs.reps, refs.repForm);
+  return h('div', { class: 'page mid postpage' }, back(), refs.post, refs.reps, refs.repForm);
 }
 async function loadPost(id) {
   const box = refs.post;
@@ -676,6 +687,16 @@ function viewMembers() {
 }
 
 /* ----- Profil ----- */
+// Android propose l'installation lui-même ; sur iPhone, elle passe par le menu Partager.
+let installer = null;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installer = e; });
+function installBox() {
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return null;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  return h('div', { class: 'sect only-m' }, h('h2', {}, 'Installer Boostaly'), h('p', { class: 'hint' }, 'Ajoute Boostaly à ton écran d’accueil pour l’ouvrir comme une appli. '
+    + (ios ? 'Dans Safari, touche Partager, puis « Sur l’écran d’accueil ».' : installer ? '' : 'Ouvre le menu de ton navigateur, puis « Ajouter à l’écran d’accueil ».')),
+    installer && !ios && h('button', { class: 'btn soft', onclick: async (e) => { const b = e.currentTarget; await installer.prompt(); installer = null; b.remove(); } }, 'Installer'));
+}
 function viewProfile() {
   const m = S.me;
   return h('div', { class: 'page slim' }, h('h1', {}, 'Ton profil'), h('p', { class: 'sub' }, 'Voilà ce que les autres membres voient.'),
@@ -685,6 +706,8 @@ function viewProfile() {
       field('Ce qui te bloque', h('textarea', { name: 'besoin', rows: 3, maxlength: 400, value: m.besoin })),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'alertes_mail', checked: m.alertes_mail }), h('span', {}, 'M’envoyer un mail quand on me répond ou qu’on m’écrit et que je ne suis pas sur le site.'))
     ], async (f) => { f.alertes_mail = !!f.alertes_mail; f.prenom = f.prenom.trim(); await api.saveMe(f); Object.assign(S.me, f); toast('Profil enregistré.'); }),
+    installBox(),
+    h('div', { class: 'sect only-m' }, h('button', { class: 'btn soft', onclick: leave }, 'Me déconnecter')),
     h('div', { class: 'sect' }, h('p', { class: 'hint' }, 'Supprimer ton compte efface aussi tes posts et tes conversations.'), h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'btn danger', onclick: removeAccount }, 'Supprimer mon compte'))));
 }
 
@@ -716,6 +739,17 @@ function viewAdmin() {
   load();
   return h('div', { class: 'page' }, h('h1', {}, 'Admin'), h('p', { class: 'sub' }, 'Visible par les admins. Un membre validé est prévenu par mail automatiquement.'), box);
 }
+
+// Sur téléphone, l'écran suit la hauteur visible : le clavier ne cache pas ce qu'on écrit.
+const phone = matchMedia('(max-width:800px)');
+function fit() {
+  const vv = window.visualViewport, on = phone.matches && document.body.classList.contains('in') && vv && vv.scale <= 1.01;
+  const open = on && innerHeight - vv.height > 120;
+  document.body.style.height = open ? vv.height + 'px' : '';
+  document.body.classList.toggle('kb', !!open);
+  if (open) { window.scrollTo(0, 0); if (refs.flow) refs.flow.scrollTop = refs.flow.scrollHeight; }
+}
+if (window.visualViewport) visualViewport.addEventListener('resize', fit);
 
 /* ================= DÉMARRAGE ================= */
 async function start() {

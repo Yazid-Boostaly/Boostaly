@@ -2,10 +2,14 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Espace membre Boostaly</title>
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#1A103C">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Boostaly">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icone-180.png">
 <link rel="icon" type="image/png" href="logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -82,6 +86,7 @@ body.in{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 .thread header>div:nth-of-type(2){flex:1}
 .ic{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;flex:none;color:var(--mut)}.ic:hover{background:var(--pl);color:var(--p2)}
 .back{display:none}
+#top,.fab,.only-m{display:none}
 .menu{position:relative}.menu>div{position:absolute;right:0;top:48px;z-index:5;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 36px rgba(26,16,60,.18);padding:6px;width:200px}
 .menu>div button{display:block;width:100%;text-align:left;padding:0 12px;min-height:44px;border-radius:8px}.menu>div button:hover{background:var(--pl)}
 .flow{flex:1;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:3px;overscroll-behavior:contain}
@@ -154,6 +159,60 @@ dialog h2{font-size:1.35rem;margin-bottom:8px}dialog p{color:var(--mut);margin-b
   .page{padding:22px 16px 32px}.page h1{font-size:1.7rem}
   .tools{flex-direction:column}.tools select{width:100%}
 }
+
+/* ===== Téléphone : présentation d'appli ===== */
+@media(max-width:800px){
+  body{-webkit-tap-highlight-color:transparent}
+  button:active,.post:active{opacity:.75}
+  .only-m{display:block}
+  #app{display:flex;flex-direction:column}
+  #top{display:flex;order:0;align-items:center;gap:10px;min-height:56px;padding:6px 16px;padding-top:max(6px,env(safe-area-inset-top));background:#fff;border-bottom:1px solid var(--line);flex:none}
+  #top h1{flex:1;font-size:1.32rem}#top img{width:32px;height:32px;border-radius:9px}#top .ic{margin-left:-12px;margin-right:-6px;color:var(--dark)}
+  .act{display:flex;align-items:center;gap:6px;min-height:44px;color:var(--p2);font-weight:600;font-size:.94rem}.act svg{width:20px;height:20px}
+  #view{order:1;overscroll-behavior:contain}
+  #nav{order:2;flex:none;background:#fff;border-top:1px solid var(--line);color:var(--mut);padding:4px 4px;padding-bottom:max(4px,env(safe-area-inset-bottom));gap:0}
+  #nav button,#nav button:hover{background:none;font-size:.75rem;font-weight:500;gap:3px;min-height:52px;border-radius:12px}
+  #nav button svg{width:24px;height:24px}
+  #nav button[aria-current]{background:none;color:var(--p);font-weight:700}#nav button[aria-current] svg{fill:var(--pl)}
+  #nav .out{display:none}
+  #nav .n,#nav button[aria-current] .n{background:#D92D50;color:#fff;top:2px;left:calc(50% + 5px);border:2px solid #fff;height:21px;min-width:21px;font-size:.72rem}
+  body.talk #top,body.kb #nav{display:none}
+  .thread>header{padding-top:max(8px,env(safe-area-inset-top))}
+
+  .page{padding:16px 16px 28px}
+  .page>h1,.headrow,.backlink,.list h1,.changer{display:none}
+  .page>.sub{font-size:.95rem;margin-bottom:16px}
+  .page h2{font-size:1.2rem;margin:26px 0 10px}.page .sect h2{margin:0 0 6px}
+  .page form>.btn[type=submit],.card .btn,.sect .btn{width:100%}.card .row{flex-wrap:nowrap}.card .row .btn{flex:1;padding-inline:12px}
+  .field input,.field textarea,.field select,.search,.tools select{border-radius:12px}
+
+  .feedpage{padding-bottom:92px}
+  .fab{display:flex;align-items:center;gap:8px;position:fixed;z-index:4;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));min-height:52px;padding:0 20px 0 16px;border-radius:99px;background:var(--p);color:#fff;font-weight:600;box-shadow:0 10px 26px rgba(88,53,229,.42)}
+  .chips{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px 14px;padding:0 16px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+  .chip{flex:none;min-height:40px;padding:0 15px;font-size:.93rem}.chips .tag{flex:none}
+  .guide{padding:16px;margin-bottom:16px}.page .guide h2{font-size:1.1rem;margin-bottom:12px}
+  .guide ol{gap:10px;margin-bottom:0}.guide li p{font-size:.88rem;line-height:1.4}.guide .hint{display:none}.guide .row{flex-wrap:nowrap}.guide .row .btn{flex:1;padding-inline:10px}
+  .post{padding:15px 16px}.post:hover{border-color:var(--line)}.page .post h2{font-size:1.04rem;margin:9px 0 3px}.post p{font-size:.94rem}.foot{margin-top:10px;font-size:.86rem}
+  .by .av{width:32px;height:32px;font-size:.84rem}
+
+  .postpage{padding-bottom:0;min-height:100%;display:flex;flex-direction:column}
+  .full{margin:0 -16px;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:16px;margin-top:-16px}.page .full h1{font-size:1.32rem;margin-top:12px}
+  .page .reps h2{margin:18px 0 0;font-size:1.05rem}.rep{padding:14px 16px 8px}.rep .text{margin-top:8px}
+  .replybar{position:sticky;bottom:0;margin:auto -16px 0;background:#fff;border-top:1px solid var(--line);padding:10px 12px}
+  .replybar form{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}.replybar .msg{width:100%;margin:0}.replybar .field{flex:1;margin:0}
+  .replybar textarea{height:46px;min-height:46px;max-height:130px;margin:0;border-radius:23px;padding:10px 16px;resize:none;background:var(--bg);display:block}
+  .page .replybar form>.btn[type=submit]{width:auto;min-height:46px;padding-inline:16px}
+
+  .conv{padding:13px 16px;gap:13px;border-bottom:1px solid #F3F0FA}.conv .av{width:50px;height:50px}.conv p{font-size:.94rem}
+  .card{padding:16px;gap:10px}.card dd{margin-bottom:6px}
+
+  dialog{width:100%;max-width:none;margin:auto 0 0;border-radius:22px 22px 0 0;padding:22px 18px;padding-bottom:max(18px,env(safe-area-inset-bottom))}
+  dialog .row{flex-direction:column-reverse}dialog .row .btn{width:100%}
+  #toast{width:max-content;bottom:calc(140px + env(safe-area-inset-bottom));text-align:center}
+
+  #gate{place-items:start center;padding:24px 16px 32px;padding-top:max(24px,env(safe-area-inset-top))}
+  #gate .brand{justify-content:center}.panel{padding:22px 18px;box-shadow:none}.panel h1{font-size:1.5rem}
+}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -165,11 +224,12 @@ dialog h2{font-size:1.35rem;margin-bottom:8px}dialog p{color:var(--mut);margin-b
 </div></div>
 <div id="app" hidden>
   <nav id="nav" aria-label="Espace membre"></nav>
+  <header id="top"></header>
   <main id="view"></main>
 </div>
 <dialog id="dlg"></dialog>
 <div id="toast" role="status" hidden></div>
 <script src="config.js"></script>
-<script src="espace.js?v=4"></script>
+<script src="espace.js?v=5"></script>
 </body>
 </html>

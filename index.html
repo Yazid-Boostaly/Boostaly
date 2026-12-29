@@ -28,6 +28,7 @@
   <!-- Icônes FontAwesome -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
+  <link rel="manifest" href="manifest.webmanifest">
   <style>
     /* ==========================================
        1. VARIABLES & BASE
@@ -454,6 +455,54 @@
       .to-form { right: 14px; bottom: 14px; padding: 12px 16px 12px 12px; }
       .footer-wrapper, .footer-bottom { flex-direction: column; align-items: center; text-align: center; }
     }
+    /* ===== Téléphone : page plus courte, présentation d'appli ===== */
+    @media (max-width: 600px) {
+      .container { padding: 0 16px; }
+      .section-padding { padding: 48px 0; }
+      .section-title { font-size: 1.65rem; margin-bottom: 6px; }
+      .section-subtitle { font-size: 1rem; margin-bottom: 26px; }
+      .top-banner { font-size: 0.8rem; padding: 8px 10px; }
+      .top-banner .big { display: none; }
+      .top-banner a, .hero h1 .highlight { white-space: nowrap; }
+      .logo img { width: 36px; height: 36px; border-radius: 10px; }
+      .hero { padding: 26px 0 36px; }
+      .hero-logo { display: none; }
+      .hero h1 { font-size: clamp(1.75rem, 8.6vw, 2.2rem); margin-bottom: 12px; }
+      .hero-subtitle { font-size: 1.02rem; margin-bottom: 22px; }
+      .hero-actions { flex-direction: column; align-items: stretch; gap: 10px; }
+      .hero-reassure { gap: 6px 16px; font-size: 0.84rem; margin-bottom: 26px; }
+      .video-caption { margin-bottom: 26px; }
+      .benefits { gap: 0; background: #FFF; border: 1px solid var(--border-color); border-radius: 18px; overflow: hidden; }
+      .benefit { border: 0; border-radius: 0; box-shadow: none; padding: 14px 16px; background: none; }
+      .benefit + .benefit { border-top: 1px solid var(--border-color); }
+      .founder-card { gap: 14px; }
+      .founder-avatar { width: 76px; height: 76px; font-size: 1.7rem; }
+      .founder-card blockquote { font-size: 1.2rem; }
+      .steps { row-gap: 0; }
+      .step { display: grid; grid-template-columns: 56px minmax(0, 1fr); column-gap: 16px; text-align: left; padding-bottom: 22px; }
+      .step:last-child { padding-bottom: 0; }
+      .step:not(:last-child)::before { content: ""; position: absolute; left: 27px; top: 56px; bottom: 0; border-left: 2px dashed #D3C7FA; }
+      .step-icon { width: 56px; height: 56px; margin: 0; font-size: 1.2rem; grid-row: 1 / span 2; }
+      .step h3 { margin: 6px 0 0; font-size: 1.08rem; }
+      .step p { font-size: 0.93rem; line-height: 1.45; }
+      .targets { grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 28px; }
+      .target { padding: 16px 14px; }
+      .target .icon-box { width: 40px; height: 40px; margin-bottom: 10px; }
+      .target h3 { font-size: 1rem; }
+      .target p { font-size: 0.86rem; line-height: 1.4; }
+      .chips { gap: 8px; }
+      .chip { font-size: 0.85rem; padding: 8px 13px; }
+      .roadmap { gap: 14px; }
+      .milestone { padding: 22px 16px 18px; }
+      .perks { gap: 8px; }
+      .perk { padding: 11px 12px; }
+      .free-forever { flex-direction: row; text-align: left; align-items: flex-start; gap: 14px; padding: 18px 16px; }
+      .free-forever-icon { width: 42px; height: 42px; font-size: 1.05rem; flex: none; }
+      .cta-band { padding: 26px 18px; flex-direction: column; align-items: stretch; }
+      #beta { padding-bottom: 48px !important; }
+      .to-form { left: 16px; right: 16px; bottom: max(12px, env(safe-area-inset-bottom)); justify-content: center; }
+      .to-form::after { display: none; }
+    }
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
       *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -467,7 +516,7 @@
 
   <!-- BANDEAU -->
   <div class="top-banner">
-    🧪 Bêta ouverte : Boostaly est gratuit, et le restera. Les 50 premiers membres ont un accès prioritaire. <a href="espace.html#inscription">Je m'inscris</a>
+    🧪 Bêta ouverte : <span class="big">Boostaly est </span>gratuit, et le restera. <span class="big">Les 50 premiers membres ont un accès prioritaire.</span> <a href="espace.html#inscription">Je m'inscris</a>
   </div>
 
   <!-- EN-TÊTE -->
