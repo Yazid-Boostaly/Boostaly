@@ -7,6 +7,15 @@
 const $ = (id) => document.getElementById(id);
 const DOMAINES = ['Business / marque', 'Création de contenu', 'Développement web', 'Design / graphisme', 'Projet étudiant / lancement', 'Autre'];
 
+// Thèmes de l'onglet Entraide. Pour en changer un, modifie simplement cette liste.
+const THEMES = [
+  ['Business & startup', 'Une marque, un service, une boîte à lancer.'],
+  ['Création de contenu', 'Une chaîne, un compte, une audience à faire grandir.'],
+  ['Développeur & designer', 'Un site, une appli, une identité visuelle.'],
+  ['Projet étudiant', 'Un projet à mener à côté des études.'],
+  ['Recherche de binôme', 'Trouver la personne qui te manque pour avancer.']
+];
+
 // Crée un élément. Les textes passent toujours par textContent : un message ne peut jamais injecter de code.
 function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
@@ -21,6 +30,7 @@ function h(tag, attrs, ...kids) {
   return el;
 }
 const ICONS = {
+  entraide: 'M4 4h16v12H9l-5 4zM8 8.5h8M8 12h5',
   messages: 'M21 11.5a8.4 8.4 0 0 1-12 7.6L3 21l1.9-6A8.4 8.4 0 1 1 21 11.5z',
   membres: 'M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 20v-2a4 4 0 0 0-3-3.9M16 2.1a4 4 0 0 1 0 7.8',
   profil: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8',
@@ -48,6 +58,15 @@ function day(d) {
   if (sameDay(d, Date.now())) return 'Aujourd’hui';
   if (sameDay(d, Date.now() - 864e5)) return 'Hier';
   return new Date(d).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+const mots = (n, un, des) => n + ' ' + (n > 1 ? des : un);
+function ago(d) {
+  const min = Math.max(0, Math.round((Date.now() - new Date(d)) / 6e4));
+  if (min < 1) return 'à l’instant';
+  if (min < 60) return `il y a ${min} min`;
+  if (min < 1440) return `il y a ${Math.round(min / 60)} h`;
+  if (min < 10080) return `il y a ${Math.round(min / 1440)} j`;
+  return 'le ' + new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
 }
 const shortDate = (d) => sameDay(d, Date.now()) ? hour(d) : new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
 function linkify(text) {
@@ -135,12 +154,29 @@ function supabaseApi() {
     async adminStatus(qui, nouveau) { ok(await sb.rpc('admin_statut', { qui, nouveau })); },
     async adminReports() { return ok(await sb.rpc('admin_signalements')); },
     async adminDone(signalement) { ok(await sb.rpc('admin_traiter', { signalement })); },
+    async posts(themes, before) {
+      let q = sb.from('posts').select('*').in('theme', themes).order('actif_le', { ascending: false }).limit(30);
+      if (before) q = q.lt('actif_le', before);
+      return ok(await q);
+    },
+    async post(id) { return ok(await sb.from('posts').select('*').eq('id', id).maybeSingle()); },
+    async replies(id) { return ok(await sb.from('reponses').select('*').eq('post_id', id).order('id', { ascending: true }).limit(500)); },
+    async publish(p) { return ok(await sb.from('posts').insert({ theme: p.theme, titre: p.titre, contenu: p.contenu }).select().single()); },
+    async reply(id, contenu) { return ok(await sb.from('reponses').insert({ post_id: id, contenu }).select().single()); },
+    async solved(id, resolu) { ok(await sb.from('posts').update({ resolu }).eq('id', id)); },
+    async removePost(id) { ok(await sb.from('posts').delete().eq('id', id)); },
+    async removeReply(id) { ok(await sb.from('reponses').delete().eq('id', id)); },
+    async seen(id) { ok(await sb.rpc('post_vu', { quel: id })); },
+    async news() { return ok(await sb.from('posts').select('nouvelles').eq('auteur', uid).gt('nouvelles', 0)).reduce((a, x) => a + x.nouvelles, 0); },
+    async reportPost(quel, rep, pourquoi) { ok(await sb.rpc('signaler_post', { quel, rep, pourquoi })); },
     // onReady se déclenche aussi après une coupure réseau : on recharge alors ce qui a été manqué.
-    listen(onMsg, onReady) {
+    listen(onMsg, onReady, onHelp) {
       if (channel) sb.removeChannel(channel);
       channel = sb.channel('messages')
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (p) => onMsg('new', p.new))
         .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, (p) => onMsg('read', p.new))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, () => onHelp())
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'reponses' }, () => onHelp())
         .subscribe((s) => { if (s === 'SUBSCRIBED') onReady(); });
     }
   };
@@ -148,7 +184,7 @@ function supabaseApi() {
 
 function demoApi() {
   const ago = (min) => new Date(Date.now() - min * 6e4).toISOString();
-  const me = { id: 'moi', prenom: 'Yazid', domaine: 'Business / marque', projet: 'Boostaly, l’entraide entre porteurs de projets.', besoin: 'Des retours sur la messagerie.', statut: 'valide', est_admin: true, created_at: ago(9e4) };
+  const me = { id: 'moi', prenom: 'Yazid', domaine: 'Business / marque', projet: 'Boostaly, l’entraide entre porteurs de projets.', besoin: 'Des retours sur la messagerie.', statut: 'valide', est_admin: true, themes: [], created_at: ago(9e4) };
   const P = (id, prenom, domaine, projet, besoin, statut = 'valide') => ({ id, prenom, domaine, projet, besoin, statut, email: prenom.toLowerCase() + '@exemple.fr', est_admin: false, created_at: ago(5e3) });
   const all = [
     P('ines', 'Inès', 'Design / graphisme', 'Une marque de papeterie pour étudiants.', 'Je ne sais pas comment fixer mes prix.'),
@@ -167,6 +203,15 @@ function demoApi() {
   const blocked = new Set();
   let reports = [{ id: 1, auteur_nom: 'Léa', vise: 'hugo', vise_nom: 'Hugo', motif: 'Il m’envoie de la pub tous les jours.', extrait: [{ de_la_personne_signalee: true, contenu: 'Promo sur mes bougies, -20 % !', date: ago(300) }], created_at: ago(200) }];
   const between = (p) => msgs.filter((m) => (m.expediteur === p || m.destinataire === p));
+  let help = () => {};
+  const Q = (auteur, theme, titre, contenu, min, n = 0, resolu = false) => ({ id: ++id, auteur, theme, titre, contenu, resolu, nb_reponses: n, nouvelles: 0, created_at: ago(min + 60), actif_le: ago(min) });
+  let posts = [
+    Q('ines', 'Business & startup', 'Comment fixer mes prix quand je vends à des étudiants ?', 'Je lance une marque de papeterie. À 12 € le carnet, on me dit que c’est trop cher. À 7 €, je ne gagne presque rien.\n\nVous feriez quoi à ma place ?', 35, 2),
+    Q('karim', 'Développeur & designer', 'Je cherche 5 testeurs pour mon appli de covoiturage', 'La première version tourne. J’ai besoin de retours sur l’inscription.', 180),
+    Q('lea', 'Création de contenu', 'Tenir une vidéo par semaine sans m’épuiser', 'Je tourne tout le dimanche et je n’ai plus envie. Comment vous vous organisez ?', 1500, 1, true)
+  ];
+  const R = (post_id, auteur, contenu, min) => ({ id: ++id, post_id, auteur, contenu, created_at: ago(min) });
+  let reps = [R(posts[0].id, 'hugo', 'J’ai eu le même souci avec mes bougies. J’ai fait un lot de 3 et le panier moyen a doublé.', 50), R(posts[0].id, 'lea', 'Montre la fabrication en vidéo, ça aide à comprendre le prix.', 35), R(posts[2].id, 'karim', 'Je tourne 4 vidéos le même jour, une fois par mois.', 1500)];
   const wait = (v) => new Promise((r) => setTimeout(() => r(v), 60));
   return {
     start: () => wait(true), signUp: () => wait(true), signIn: () => wait(), signOut: () => wait(), forgot: () => wait(), newPassword: () => wait(),
@@ -189,7 +234,19 @@ function demoApi() {
     adminMembers: () => wait([{ ...me, email: 'toi@exemple.fr' }, ...all.map((m) => ({ ...m }))]),
     adminStatus: (q, s) => wait(all.find((m) => m.id === q).statut = s),
     adminReports: () => wait(reports), adminDone: (n) => wait(reports = reports.filter((r) => r.id !== n)),
-    listen(cb, ready) { notify = cb; ready(); }
+    posts: (t, before) => wait(before ? [] : posts.filter((p) => t.includes(p.theme)).sort((a, b) => a.actif_le < b.actif_le ? 1 : -1).map((p) => ({ ...p }))),
+    post: (n) => wait(posts.filter((p) => p.id === n).map((p) => ({ ...p }))[0] || null),
+    replies: (n) => wait(reps.filter((r) => r.post_id === n)),
+    publish(p) { const q = Q('moi', p.theme, p.titre, p.contenu, 0); q.created_at = ago(0); posts.push(q);
+      setTimeout(() => { reps.push(R(q.id, 'ines', 'Bonne question ! (réponse automatique de la démo)', 0)); q.nb_reponses++; q.nouvelles++; help(); }, 2500); return wait({ ...q }); },
+    reply(n, contenu) { const r = R(n, 'moi', contenu, 0), p = posts.find((x) => x.id === n); reps.push(r); p.nb_reponses++; p.actif_le = ago(0); return wait(r); },
+    solved: (n, v) => wait(posts.find((p) => p.id === n).resolu = v),
+    removePost: (n) => wait(posts = posts.filter((p) => p.id !== n)),
+    removeReply(n) { const r = reps.find((x) => x.id === n); reps = reps.filter((x) => x !== r); posts.find((p) => p.id === r.post_id).nb_reponses--; return wait(); },
+    seen: (n) => { const p = posts.find((x) => x.id === n); if (p && p.auteur === 'moi') p.nouvelles = 0; return wait(); },
+    news: () => wait(posts.filter((p) => p.auteur === 'moi').reduce((a, p) => a + p.nouvelles, 0)),
+    reportPost: () => wait(),
+    listen(cb, ready, onHelp) { notify = cb; help = onHelp; ready(); }
   };
 }
 
@@ -230,7 +287,7 @@ function signup() {
       field('Ton projet en une phrase', h('textarea', { name: 'projet', rows: 2, maxlength: 400, required: true })),
       field('Ce qui te bloque', h('textarea', { name: 'besoin', rows: 2, maxlength: 400 }), '(optionnel)'),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', required: true }), h('span', {}, 'J’ai 18 ans ou plus.')),
-      h('label', { class: 'check' }, h('input', { type: 'checkbox', required: true }), h('span', {}, 'J’accepte que mon profil soit visible par les membres et que mes messages soient conservés pour faire fonctionner la messagerie. Je peux supprimer mon compte à tout moment.'))
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', required: true }), h('span', {}, 'J’accepte que mon profil et mes posts soient visibles par les membres, et que mes messages soient conservés pour faire fonctionner la messagerie. Je peux supprimer mon compte à tout moment.'))
     ], async (f) => {
       if (await api.signUp(f)) return enter();
       showGate(h('h1', {}, 'Vérifie ta boîte mail'), h('p', {}, 'Clique sur le lien envoyé à ' + f.email + ', puis reviens te connecter.'), swap('', 'Me connecter', login));
@@ -260,13 +317,13 @@ function waiting(p) {
 }
 async function leave() { await api.signOut(); location.reload(); }
 async function removeAccount() {
-  const r = await ask({ title: 'Supprimer ton compte ?', text: 'Ton profil et toutes tes conversations seront effacés, pour toi et pour les personnes avec qui tu as parlé. C’est définitif.', ok: 'Supprimer définitivement', danger: true });
+  const r = await ask({ title: 'Supprimer ton compte ?', text: 'Ton profil, tes posts, tes réponses et toutes tes conversations seront effacés, pour toi et pour les personnes avec qui tu as parlé. C’est définitif.', ok: 'Supprimer définitivement', danger: true });
   if (r === null) return;
   try { await api.deleteMe(); location.href = 'index.html'; } catch (e) { toast(errorText(e)); }
 }
 
 /* ================= 4. APPLICATION ================= */
-const S = { me: null, view: 'messages', peer: null, members: [], convs: [], msgs: [], blocks: [], more: false, todo: 0, drafts: {} };
+const S = { me: null, view: 'entraide', peer: null, theme: '', news: 0, newPost: {}, repDrafts: {}, members: [], convs: [], msgs: [], blocks: [], more: false, todo: 0, drafts: {} };
 let recovering = false, refs = {};
 const member = (id) => S.members.find((m) => m.id === id) || { id, prenom: 'Ancien membre', domaine: '', gone: true };
 
@@ -277,8 +334,9 @@ async function enter() {
   $('gate').hidden = true; $('app').hidden = false; document.body.className = 'in';
   [S.members, S.convs, S.blocks] = await Promise.all([api.members(), api.convs(), api.blocks()]);
   if (S.me.est_admin) await countTodo();
-  go('messages', null, true);
-  api.listen(onMessage, resync);
+  S.news = await api.news();
+  go('entraide', null, true);
+  api.listen(onMessage, resync, onHelp);
 }
 async function countTodo() {
   try {
@@ -289,11 +347,12 @@ async function countTodo() {
 
 function drawNav() {
   const unread = S.convs.reduce((a, c) => a + Number(c.non_lus), 0);
-  document.title = (unread ? `(${unread}) ` : '') + 'Espace membre Boostaly';
+  const total = unread + S.news;
+  document.title = (total ? `(${total}) ` : '') + 'Espace membre Boostaly';
   const item = (v, label, n) => h('button', { 'aria-current': S.view === v && 'page', onclick: () => go(v) }, icon(v), h('span', {}, label),
     n > 0 && h('span', { class: 'n', 'aria-label': `${n} à voir` }, String(n)));
   const logo = document.querySelector('#gate .brand').cloneNode(true);
-  $('nav').replaceChildren(logo, item('messages', 'Messages', unread), item('membres', 'Membres'), item('profil', 'Profil'),
+  $('nav').replaceChildren(logo, item('entraide', 'Entraide', S.news), item('messages', 'Messages', unread), item('membres', 'Membres'), item('profil', 'Profil'),
     ...(S.me.est_admin ? [item('admin', 'Admin', S.todo)] : []),
     h('button', { class: 'out', onclick: leave }, icon('out'), h('span', {}, 'Quitter')));
 }
@@ -308,9 +367,121 @@ function show(view, peer) {
   S.view = view; S.peer = peer; refs = {};
   document.body.classList.toggle('talk', view === 'messages' && !!peer);
   drawNav();
-  $('view').replaceChildren({ messages: viewChat, membres: viewMembers, profil: viewProfile, admin: viewAdmin }[view]());
+  $('view').replaceChildren({ entraide: viewHelp, messages: viewChat, membres: viewMembers, profil: viewProfile, admin: viewAdmin }[view]());
   $('view').scrollTop = 0;
   if (view === 'messages' && peer) openThread(peer);
+}
+
+/* ----- Entraide : thèmes, posts, réponses ----- */
+const who = (id) => id === S.me.id ? S.me : member(id);
+const tag = (t) => h('span', { class: 'tag' }, t);
+async function knowAuthors(list) { // un auteur inscrit depuis l'ouverture de la page n'est pas encore dans l'annuaire
+  if (list.some((x) => who(x.auteur).gone)) S.members = await api.members();
+}
+function viewHelp() {
+  if (S.peer === 'themes' || !(S.me.themes || []).length) return viewThemes();
+  if (S.peer === 'nouveau') return viewNewPost();
+  return S.peer ? viewPost(S.peer) : viewFeed();
+}
+function viewThemes() {
+  const mine = S.me.themes || [];
+  const note = h('p', { class: 'msg err', role: 'alert', hidden: true }, 'Choisis au moins un thème.');
+  return h('div', { class: 'page slim' }, h('h1', {}, 'Choisis tes thèmes'), h('p', { class: 'sub' }, 'Tu verras les posts de ces thèmes. Tu peux en prendre plusieurs et changer quand tu veux.'),
+    h('form', { onsubmit: async (e) => {
+      e.preventDefault();
+      const themes = new FormData(e.target).getAll('t'); note.hidden = themes.length > 0; if (!themes.length) return;
+      try { await api.saveMe({ themes }); S.me.themes = themes; S.theme = ''; go('entraide'); } catch (err) { toast(errorText(err)); }
+    } }, note, h('div', { class: 'pick' }, THEMES.map(([t, d]) => h('label', {}, h('input', { type: 'checkbox', name: 't', value: t, checked: mine.includes(t) }), h('span', {}, h('strong', {}, t), h('small', {}, d))))),
+      h('button', { class: 'btn', type: 'submit' }, mine.length ? 'Enregistrer' : 'Entrer dans l’entraide')));
+}
+function viewFeed() {
+  const mine = S.me.themes;
+  if (S.theme && !mine.includes(S.theme)) S.theme = '';
+  refs.feed = h('div', { class: 'feed' }, h('p', { class: 'hint' }, 'Chargement…'));
+  const chip = (v, label) => h('button', { class: 'chip', 'aria-pressed': String(S.theme === v), onclick: () => { S.theme = v; show('entraide', null); } }, label);
+  loadFeed();
+  return h('div', { class: 'page mid' }, h('div', { class: 'headrow' }, h('div', {}, h('h1', {}, 'Entraide'), h('p', { class: 'sub' }, 'Pose ta question, ou débloque quelqu’un.')),
+    h('button', { class: 'btn', onclick: () => go('entraide', 'nouveau') }, 'Nouveau post')),
+    h('div', { class: 'chips' }, mine.length > 1 && chip('', 'Tous mes thèmes'), mine.map((t) => mine.length > 1 ? chip(t, t) : tag(t)), h('button', { class: 'link', onclick: () => go('entraide', 'themes') }, 'Changer mes thèmes')), refs.feed);
+}
+async function loadFeed(before) {
+  const box = refs.feed, themes = S.theme ? [S.theme] : S.me.themes;
+  try {
+    const list = await api.posts(themes, before); await knowAuthors(list);
+    if (refs.feed !== box) return;
+    S.feed = before ? [...S.feed, ...list.filter((p) => !S.feed.some((x) => x.id === p.id))] : list;
+    const seen = S.feed.filter((p) => !S.blocks.includes(p.auteur));
+    box.replaceChildren(...(seen.length ? seen.map((p) => h('button', { class: 'post', onclick: () => go('entraide', p.id) },
+      h('div', { class: 'by' }, avatar(who(p.auteur)), h('span', {}, h('strong', {}, who(p.auteur).prenom), ' · ' + ago(p.created_at)), p.nouvelles > 0 && p.auteur === S.me.id && h('span', { class: 'n' }, mots(p.nouvelles, 'nouvelle', 'nouvelles'))),
+      h('h2', {}, p.titre), h('p', {}, p.contenu),
+      h('div', { class: 'foot' }, tag(p.theme), p.resolu && h('span', { class: 'tag ok' }, 'Résolu'), h('span', {}, p.nb_reponses ? mots(p.nb_reponses, 'réponse', 'réponses') : 'Aucune réponse'))))
+      : [h('div', { class: 'empty' }, h('h2', {}, 'Rien ici pour l’instant'), h('p', {}, 'Lance la discussion : dis où tu en es et ce qui te bloque.'))]));
+    if (list.length === 30) box.append(h('button', { class: 'btn soft', onclick: () => loadFeed(list[29].actif_le) }, 'Voir plus de posts'));
+  } catch (e) { if (refs.feed === box) box.replaceChildren(h('p', { class: 'msg err' }, errorText(e))); }
+}
+const back = () => h('button', { class: 'link', onclick: () => go('entraide') }, 'Retour aux posts');
+function viewNewPost() {
+  const d = S.newPost, keep = (k) => (e) => { d[k] = e.target.value; };
+  const theme = d.theme || S.theme || S.me.themes[0];
+  return h('div', { class: 'page slim' }, back(), h('h1', {}, 'Nouveau post'), h('p', { class: 'sub' }, 'Plus c’est concret, plus on pourra t’aider.'),
+    form('Publier', [
+      field('Thème', h('select', { name: 'theme', onchange: keep('theme') }, S.me.themes.map((t) => h('option', { value: t, selected: t === theme }, t)))),
+      field('Ta question en une phrase', h('input', { name: 'titre', required: true, minlength: 3, maxlength: 120, value: d.titre || '', oninput: keep('titre') })),
+      field('Les détails', h('textarea', { name: 'contenu', required: true, rows: 8, maxlength: 3000, value: d.contenu || '', oninput: keep('contenu'), placeholder: 'Où tu en es, ce qui te bloque, ce que tu as déjà essayé…' }))
+    ], async (f) => { const p = await api.publish({ theme: f.theme, titre: f.titre.trim(), contenu: f.contenu.trim() }); S.newPost = {}; S.theme = ''; go('entraide', p.id, true); }));
+}
+function viewPost(id) {
+  refs.post = h('div', {}, h('p', { class: 'hint' }, 'Chargement…')); refs.reps = h('div', { class: 'reps' });
+  const area = h('textarea', { rows: 3, maxlength: 2000, required: true, 'aria-label': 'Ta réponse', placeholder: 'Ta réponse', value: S.repDrafts[id] || '', oninput: () => { S.repDrafts[id] = area.value; } });
+  refs.repForm = h('div', { hidden: true }, form('Répondre', [h('div', { class: 'field' }, area)], async () => {
+    const t = area.value.trim(); if (!t) return;
+    await api.reply(id, t); area.value = ''; delete S.repDrafts[id]; await loadPost(id);
+  }));
+  loadPost(id);
+  return h('div', { class: 'page mid' }, back(), refs.post, refs.reps, refs.repForm);
+}
+async function loadPost(id) {
+  const box = refs.post;
+  try {
+    const [p, reps] = await Promise.all([api.post(id), api.replies(id)]);
+    if (p) await knowAuthors([p, ...reps]);
+    if (refs.post !== box) return;
+    if (!p) { refs.reps.replaceChildren(); refs.repForm.hidden = true; return box.replaceChildren(h('div', { class: 'empty' }, h('h2', {}, 'Ce post n’existe plus'))); }
+    const mine = p.auteur === S.me.id, a = who(p.auteur);
+    const act = (fn) => async () => { try { await fn(); } catch (e) { toast(errorText(e)); } };
+    const del = (title, fn) => act(async () => { if (await ask({ title, text: 'C’est définitif.', ok: 'Supprimer', danger: true }) !== null) await fn(); });
+    const flag = (rep) => act(async () => {
+      const why = await ask({ title: rep ? 'Signaler cette réponse' : 'Signaler ce post', text: 'Boostaly recevra ton explication et le texte signalé.', input: 'Qu’est-ce qui ne va pas ?', ok: 'Envoyer le signalement' });
+      if (why !== null) { await api.reportPost(id, rep, why); toast('Signalement envoyé. Merci.'); }
+    });
+    const by = (m, d) => h('div', { class: 'by' }, avatar(m), h('span', {}, h('strong', {}, m.prenom), ' · ' + ago(d)));
+    box.replaceChildren(h('article', { class: 'full' }, by(a, p.created_at), h('h1', {}, p.titre), h('div', { class: 'foot' }, tag(p.theme), p.resolu && h('span', { class: 'tag ok' }, 'Résolu')),
+      h('p', { class: 'text' }, linkify(p.contenu)),
+      h('div', { class: 'acts' },
+        mine && h('button', { class: 'link', onclick: act(async () => { await api.solved(id, !p.resolu); await loadPost(id); }) }, p.resolu ? 'Rouvrir' : 'Marquer comme résolu'),
+        !mine && !a.gone && h('button', { class: 'link', onclick: () => go('messages', a.id) }, 'Écrire en privé'),
+        !mine && h('button', { class: 'link', onclick: flag(null) }, 'Signaler'),
+        (mine || S.me.est_admin) && h('button', { class: 'link red', onclick: del('Supprimer ce post et ses réponses ?', async () => { await api.removePost(id); toast('Post supprimé.'); go('entraide', null, true); }) }, 'Supprimer'))));
+    const list = reps.filter((r) => !S.blocks.includes(r.auteur));
+    refs.reps.replaceChildren(h('h2', {}, list.length ? mots(list.length, 'réponse', 'réponses') : 'Aucune réponse, sois la première personne à aider'),
+      ...list.map((r) => h('article', { class: 'rep' }, by(who(r.auteur), r.created_at), h('p', { class: 'text' }, linkify(r.contenu)), h('div', { class: 'acts' },
+        r.auteur !== S.me.id && h('button', { class: 'link', onclick: flag(r.id) }, 'Signaler'),
+        (r.auteur === S.me.id || S.me.est_admin) && h('button', { class: 'link red', onclick: del('Supprimer cette réponse ?', async () => { await api.removeReply(r.id); await loadPost(id); }) }, 'Supprimer')))));
+    refs.repForm.hidden = false;
+    if (mine && p.nouvelles && !document.hidden) { await api.seen(id); }
+    if (mine) { S.news = await api.news(); drawNav(); }
+  } catch (e) { if (refs.post === box) toast(errorText(e)); }
+}
+// Un post ou une réponse vient d'arriver : on met à jour l'écran sans toucher à ce qui est en train d'être écrit.
+let helpTimer;
+function onHelp() {
+  clearTimeout(helpTimer);
+  helpTimer = setTimeout(async () => {
+    try { S.news = await api.news(); drawNav(); } catch (e) { console.error(e); }
+    if (S.view !== 'entraide') return;
+    if (refs.post) loadPost(S.peer);
+    else if (refs.feed && $('view').scrollTop < 200) loadFeed();
+  }, 400);
 }
 
 /* ----- Messagerie ----- */
@@ -431,6 +602,7 @@ async function refreshConvs() {
 // Au retour sur l'onglet ou après une coupure : on rattrape les messages manqués.
 async function resync() {
   if (!S.me || $('app').hidden) return;
+  onHelp();
   const peer = S.view === 'messages' && S.peer;
   if (!peer) return refreshConvs();
   try {
@@ -484,7 +656,7 @@ function viewProfile() {
       field('Ton projet en une phrase', h('textarea', { name: 'projet', rows: 3, maxlength: 400, value: m.projet })),
       field('Ce qui te bloque', h('textarea', { name: 'besoin', rows: 3, maxlength: 400, value: m.besoin }))
     ], async (f) => { f.prenom = f.prenom.trim(); await api.saveMe(f); Object.assign(S.me, f); toast('Profil enregistré.'); }),
-    h('div', { class: 'sect' }, h('p', { class: 'hint' }, 'Supprimer ton compte efface aussi tes conversations.'), h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'btn danger', onclick: removeAccount }, 'Supprimer mon compte'))));
+    h('div', { class: 'sect' }, h('p', { class: 'hint' }, 'Supprimer ton compte efface aussi tes posts et tes conversations.'), h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'btn danger', onclick: removeAccount }, 'Supprimer mon compte'))));
 }
 
 /* ----- Admin ----- */
