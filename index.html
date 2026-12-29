@@ -550,6 +550,8 @@
        13. RESPONSIVE + ANIMATIONS RÉDUITES
        ========================================== */
     @media (max-width: 992px) {
+      .nav-desktop { display: none; }
+      .burger-btn { display: block; }
       .steps, .targets { grid-template-columns: repeat(2, 1fr); row-gap: 34px; }
       .steps::before { display: none; }
       .roadmap { grid-template-columns: 1fr; }
@@ -603,6 +605,7 @@
         <a href="#comment-ca-marche">Comment ça marche</a>
         <a href="#pour-qui">Pour qui ?</a>
         <a href="#beta-info">La bêta</a>
+        <a href="espace.html">Espace membre</a>
         <a href="#beta" class="btn btn-primary" style="padding: 10px 20px; font-size: 0.92rem;">Rejoindre la bêta</a>
       </nav>
       <button class="burger-btn" id="burger" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="nav-mobile">
@@ -613,6 +616,7 @@
       <a href="#comment-ca-marche" class="nav-mobile-link">Comment ça marche</a>
       <a href="#pour-qui" class="nav-mobile-link">Pour qui ?</a>
       <a href="#beta-info" class="nav-mobile-link">La bêta</a>
+      <a href="espace.html" class="nav-mobile-link">Espace membre</a>
       <a href="#beta" class="btn btn-primary nav-mobile-link">Rejoindre la bêta</a>
     </nav>
   </header>
@@ -913,6 +917,7 @@
       <p><strong>Éditeur du site :</strong> Projet Boostaly (Version Bêta).</p>
       <p><strong>Données collectées :</strong> Prénom, âge, adresse email, pseudo Discord (optionnel) et description de projet, recueillis uniquement sur la base de ton consentement volontaire via le formulaire d'inscription à la bêta.</p>
       <p><strong>Finalité :</strong> Envoi de l'invitation à l'espace communautaire privé et mise en relation pertinente avec d'autres membres de la bêta.</p>
+      <p><strong>Espace membre :</strong> Si tu crées un compte, ton adresse email, ton profil et tes messages sont hébergés par notre prestataire Supabase. Ton profil est visible par les membres validés, jamais ton email. Tes messages sont visibles par toi et ton destinataire. Boostaly, qui administre la base, ne les consulte qu'en cas de signalement ou d'obligation légale. Ils sont conservés jusqu'à la suppression de ton compte, que tu peux faire toi-même depuis ton profil.</p>
       <p><strong>Conservation et droits (RGPD) :</strong> Tes données ne sont ni vendues ni cédées à des tiers. Tu peux demander la consultation, la modification ou la suppression définitive de tes informations à tout moment en répondant à l'email d'invitation.</p>
     </div>
   </div>
