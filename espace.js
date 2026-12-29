@@ -402,6 +402,25 @@ function viewThemes() {
     } }, note, h('div', { class: 'pick' }, THEMES.map(([t, d]) => h('label', {}, h('input', { type: 'checkbox', name: 't', value: t, checked: mine.includes(t) }), h('span', {}, h('strong', {}, t), h('small', {}, d))))),
       h('button', { class: 'btn', type: 'submit' }, mine.length ? 'Enregistrer' : 'Entrer dans l’entraide')));
 }
+// Guide affiché en haut de l'entraide, jusqu'à ce que le membre le ferme (retenu sur son appareil).
+function guide() {
+  const KEY = 'boostaly-guide-ferme';
+  let closed = false;
+  try { closed = localStorage.getItem(KEY) === '1'; } catch (e) { /* stockage indisponible */ }
+  const box = h('div', {});
+  const set = (v) => { closed = v; try { localStorage.setItem(KEY, v ? '1' : '0'); } catch (e) { /* idem */ } draw(); };
+  const step = (n, title, text) => h('li', {}, h('span', { class: 'num', 'aria-hidden': 'true' }, String(n)), h('div', {}, h('strong', {}, title), h('p', {}, text)));
+  function draw() {
+    box.replaceChildren(closed ? h('button', { class: 'link', onclick: () => set(false) }, 'Comment ça marche ?')
+      : h('section', { class: 'guide', 'aria-label': 'Comment demander de l’aide' }, h('h2', {}, 'Un problème sur ton projet ? Crée un post'),
+        h('ol', {}, step(1, 'Clique sur « Nouveau post »', 'Un post par problème, c’est plus simple pour te répondre.'),
+          step(2, 'Choisis le bon thème', 'Celui qui correspond à ton problème. Il n’est pas dans la liste ? Ajoute-le avec « Changer mes thèmes ».'),
+          step(3, 'Explique ce qui te bloque', 'Où tu en es, et ce que tu as déjà essayé. Tu reçois un mail quand on te répond.')),
+        h('p', { class: 'hint' }, 'Tu n’as pas de question ? Réponds à un post, ton expérience peut débloquer quelqu’un.'),
+        h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => go('entraide', 'nouveau') }, 'Créer mon post'), h('button', { class: 'btn soft', onclick: () => set(true) }, 'J’ai compris'))));
+  }
+  draw(); return box;
+}
 function viewFeed() {
   const mine = S.me.themes;
   if (S.theme && !mine.includes(S.theme)) S.theme = '';
@@ -410,6 +429,7 @@ function viewFeed() {
   loadFeed();
   return h('div', { class: 'page mid' }, h('div', { class: 'headrow' }, h('div', {}, h('h1', {}, 'Entraide'), h('p', { class: 'sub' }, 'Pose ta question, ou débloque quelqu’un.')),
     h('button', { class: 'btn', onclick: () => go('entraide', 'nouveau') }, 'Nouveau post')),
+    guide(),
     h('div', { class: 'chips' }, mine.length > 1 && chip('', 'Tous mes thèmes'), mine.map((t) => mine.length > 1 ? chip(t, t) : tag(t)), h('button', { class: 'link', onclick: () => go('entraide', 'themes') }, 'Changer mes thèmes')), refs.feed);
 }
 async function loadFeed(before) {

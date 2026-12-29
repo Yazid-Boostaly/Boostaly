@@ -103,6 +103,12 @@ body.in{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 .chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:18px}
 .chip{min-height:44px;padding:0 16px;border-radius:99px;background:#fff;border:1.5px solid #D6CFEA;font-weight:500}.chip[aria-pressed=true]{background:var(--p);border-color:var(--p);color:#fff}
 .tag{display:inline-block;padding:3px 11px;border-radius:99px;background:var(--pl);color:var(--p2);font-size:.84rem;font-weight:600}.tag.ok{background:#E2F7ED;color:#0B5F42}
+.guide{background:var(--pl);border-radius:var(--r);padding:20px;margin-bottom:20px}
+.page .guide h2{margin:0 0 14px;font-size:1.25rem}
+.guide ol{list-style:none;padding:0;display:grid;gap:12px;margin-bottom:14px}.guide li{display:flex;gap:12px}
+.guide li strong{color:var(--dark)}.guide li p{font-size:.94rem}
+.num{width:28px;height:28px;border-radius:50%;background:var(--p);color:#fff;font-weight:700;font-size:.9rem;display:grid;place-items:center;flex:none}
+.guide .row{margin-top:14px}
 .feed{display:flex;flex-direction:column;gap:12px}
 .post{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:18px;overflow-wrap:anywhere}.post:hover{border-color:var(--p)}
 .page .post h2{font:600 1.12rem/1.35 Inter,sans-serif;margin:12px 0 4px}
@@ -164,6 +170,6 @@ dialog h2{font-size:1.35rem;margin-bottom:8px}dialog p{color:var(--mut);margin-b
 <dialog id="dlg"></dialog>
 <div id="toast" role="status" hidden></div>
 <script src="config.js"></script>
-<script src="espace.js?v=3"></script>
+<script src="espace.js?v=4"></script>
 </body>
 </html>
