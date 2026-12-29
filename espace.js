@@ -184,7 +184,7 @@ function supabaseApi() {
 
 function demoApi() {
   const ago = (min) => new Date(Date.now() - min * 6e4).toISOString();
-  const me = { id: 'moi', prenom: 'Yazid', domaine: 'Business / marque', projet: 'Boostaly, l’entraide entre porteurs de projets.', besoin: 'Des retours sur la messagerie.', statut: 'valide', est_admin: true, themes: [], created_at: ago(9e4) };
+  const me = { id: 'moi', prenom: 'Yazid', domaine: 'Business / marque', projet: 'Boostaly, l’entraide entre porteurs de projets.', besoin: 'Des retours sur la messagerie.', statut: 'valide', est_admin: true, alertes_mail: true, themes: [], created_at: ago(9e4) };
   const P = (id, prenom, domaine, projet, besoin, statut = 'valide') => ({ id, prenom, domaine, projet, besoin, statut, email: prenom.toLowerCase() + '@exemple.fr', est_admin: false, created_at: ago(5e3) });
   const all = [
     P('ines', 'Inès', 'Design / graphisme', 'Une marque de papeterie pour étudiants.', 'Je ne sais pas comment fixer mes prix.'),
@@ -335,9 +335,17 @@ async function enter() {
   [S.members, S.convs, S.blocks] = await Promise.all([api.members(), api.convs(), api.blocks()]);
   if (S.me.est_admin) await countTodo();
   S.news = await api.news();
-  go('entraide', null, true);
+  route(true);
   api.listen(onMessage, resync, onHelp);
 }
+// Liens reçus par mail : #post-12, #messages, #admin…
+function route(first) {
+  const [v, n] = location.hash.slice(1).split('-');
+  if (v === 'post' && Number(n)) return go('entraide', Number(n), first);
+  const views = ['entraide', 'messages', 'membres', 'profil', ...(S.me.est_admin ? ['admin'] : [])];
+  go(views.includes(v) ? v : 'entraide', null, first);
+}
+addEventListener('hashchange', () => { if (S.me && !$('app').hidden && location.hash) route(true); });
 async function countTodo() {
   try {
     const [m, r] = await Promise.all([api.adminMembers(), api.adminReports()]);
@@ -358,7 +366,7 @@ function drawNav() {
 }
 // Le bouton « retour » du téléphone revient à l'écran précédent au lieu de quitter le site.
 function go(view, peer = null, replace = false) {
-  try { history[replace ? 'replaceState' : 'pushState']({ view, peer }, ''); } catch (e) { /* aperçu isolé */ }
+  try { history[replace ? 'replaceState' : 'pushState']({ view, peer }, '', location.pathname + location.search); } catch (e) { /* aperçu isolé */ }
   show(view, peer);
 }
 addEventListener('popstate', (e) => { if (S.me && e.state && !$('app').hidden) show(e.state.view, e.state.peer); });
@@ -654,8 +662,9 @@ function viewProfile() {
     form('Enregistrer', [
       field('Prénom', h('input', { name: 'prenom', required: true, maxlength: 40, value: m.prenom })), field('Domaine', select('domaine', m.domaine)),
       field('Ton projet en une phrase', h('textarea', { name: 'projet', rows: 3, maxlength: 400, value: m.projet })),
-      field('Ce qui te bloque', h('textarea', { name: 'besoin', rows: 3, maxlength: 400, value: m.besoin }))
-    ], async (f) => { f.prenom = f.prenom.trim(); await api.saveMe(f); Object.assign(S.me, f); toast('Profil enregistré.'); }),
+      field('Ce qui te bloque', h('textarea', { name: 'besoin', rows: 3, maxlength: 400, value: m.besoin })),
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'alertes_mail', checked: m.alertes_mail }), h('span', {}, 'M’envoyer un mail quand on me répond ou qu’on m’écrit et que je ne suis pas sur le site.'))
+    ], async (f) => { f.alertes_mail = !!f.alertes_mail; f.prenom = f.prenom.trim(); await api.saveMe(f); Object.assign(S.me, f); toast('Profil enregistré.'); }),
     h('div', { class: 'sect' }, h('p', { class: 'hint' }, 'Supprimer ton compte efface aussi tes posts et tes conversations.'), h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'btn danger', onclick: removeAccount }, 'Supprimer mon compte'))));
 }
 
@@ -685,16 +694,20 @@ function viewAdmin() {
         m.id !== S.me.id && h('div', { class: 'row' }, m.statut === 'valide' ? h('button', { class: 'btn danger', onclick: set(m, 'suspendu') }, 'Suspendre') : h('button', { class: 'btn soft', onclick: set(m, 'valide') }, 'Réactiver'))))));
   }
   load();
-  return h('div', { class: 'page' }, h('h1', {}, 'Admin'), h('p', { class: 'sub' }, 'Visible par toi seul. Pense à prévenir par mail les membres que tu valides.'), box);
+  return h('div', { class: 'page' }, h('h1', {}, 'Admin'), h('p', { class: 'sub' }, 'Visible par les admins. Un membre validé est prévenu par mail automatiquement.'), box);
 }
 
 /* ================= DÉMARRAGE ================= */
 async function start() {
+  // Retour depuis le mail « mot de passe oublié » : à lire avant que Supabase ne nettoie l'adresse.
+  const fromMail = /type=recovery/.test(location.hash), dead = /error_code=|error=/.test(location.hash);
   try {
     if (DEMO) { $('demo').hidden = false; api = demoApi(); }
     else api = supabaseApi();
     const logged = await api.start(recovery);
     if (recovering) return;
+    if (fromMail && logged) return recovery();
+    if (dead) { forgot(); return toast('Ce lien a expiré ou a déjà servi. Demandes-en un nouveau.'); }
     if (logged) await enter(); else if (location.hash === '#inscription') signup(); else login();
   } catch (e) {
     showGate(h('h1', {}, 'Connexion impossible'), h('p', {}, errorText(e)), h('button', { class: 'btn', onclick: () => location.reload() }, 'Réessayer'));
