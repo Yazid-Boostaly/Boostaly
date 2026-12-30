@@ -45,26 +45,31 @@ language sql immutable set search_path = '' as $$
 $$;
 
 -- ---------- 2. ENVOI ----------
--- « corps » est du HTML déjà protégé ; titre, bouton et lien sont protégés ici.
+-- « corps » est du HTML déjà protégé ; la première ligne (titre), le lien et le pied sont protégés ici.
 create or replace function prive.envoyer(genre text, dest text, sujet text, titre text, corps text, bouton text, lien text, pied text)
 returns boolean language plpgsql security definer set search_path = '' as $$
-declare cle text; exp text := prive.reglage('expediteur'); page text; req bigint;
+declare cle text; exp text := prive.reglage('expediteur'); page text; brut text; req bigint;
 begin
   select decrypted_secret into cle from vault.decrypted_secrets where name = 'brevo_api_key' limit 1;
   if coalesce(cle, '') = '' or coalesce(exp, '') = '' or coalesce(dest, '') = '' then return false; end if;
   -- Brevo gratuit : 300 mails par jour. On garde une marge pour les mots de passe oubliés.
   if genre <> 'acces' and (select count(*) from prive.envois where le > now() - interval '1 day') >= 250 then return false; end if;
-  page := '<!DOCTYPE html><html lang="fr"><body style="margin:0;background:#FAF8FC;padding:28px 14px;font-family:Arial,Helvetica,sans-serif;color:#2D264B">'
-    || '<div style="max-width:520px;margin:0 auto"><p style="font-size:22px;font-weight:bold;margin:0 0 16px;color:#1A103C">Boost<span style="color:#6C47FF">aly</span></p>'
-    || '<div style="background:#ffffff;border:1px solid #E8E3F5;border-radius:14px;padding:26px"><h1 style="font-size:20px;line-height:1.35;margin:0 0 14px;color:#1A103C">' || prive.html(titre) || '</h1>'
-    || '<div style="font-size:16px;line-height:1.55">' || corps || '</div>'
-    || '<p style="margin:24px 0 4px"><a href="' || prive.html(lien) || '" style="display:inline-block;background:#6C47FF;color:#ffffff;text-decoration:none;font-weight:bold;padding:13px 24px;border-radius:99px">' || prive.html(bouton) || '</a></p></div>'
-    || '<p style="font-size:13px;line-height:1.5;color:#655F85;margin:16px 4px">' || prive.html(pied) || '</p></div></body></html>';
+  -- Volontairement sobre (ni cadre, ni image, ni gros bouton) : un mail qui ressemble à une pub part dans « Promotions ».
+  page := '<html lang="fr"><body style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#222222">'
+    || '<p style="margin:0 0 14px">' || prive.html(titre) || '</p>' || corps
+    || '<p style="margin:14px 0"><a href="' || prive.html(lien) || '">' || prive.html(bouton) || '</a></p>'
+    || '<p style="margin:0 0 18px">À bientôt,<br>Yazid</p>'
+    || '<p style="margin:0;font-size:12px;color:#777777">' || prive.html(pied) || '</p></body></html>';
+  -- La même chose en texte simple : attendue dans un vrai mail, et lue par certaines messageries.
+  brut := regexp_replace(regexp_replace(corps, '</p>', E'\n', 'g'), '<[^>]*>', '', 'g');
+  brut := replace(replace(replace(replace(replace(brut, '&lt;', '<'), '&gt;', '>'), '&quot;', '"'), '&#39;', ''''), '&amp;', '&');
+  brut := titre || E'\n\n' || btrim(brut, E' \n') || E'\n\n' || bouton || E' :\n' || lien || E'\n\nÀ bientôt,\nYazid\n\n' || pied;
   select net.http_post(
     url := 'https://api.brevo.com/v3/smtp/email',
-    body := jsonb_build_object('sender', jsonb_build_object('name', 'Boostaly', 'email', exp),
+    body := jsonb_build_object('sender', jsonb_build_object('name', 'Yazid de Boostaly', 'email', exp),
+      'replyTo', jsonb_build_object('name', 'Yazid de Boostaly', 'email', exp),
       'to', jsonb_build_array(jsonb_build_object('email', dest)),
-      'subject', left(regexp_replace(sujet, '\s+', ' ', 'g'), 150), 'htmlContent', page, 'tags', jsonb_build_array(genre)),
+      'subject', left(regexp_replace(sujet, '\s+', ' ', 'g'), 150), 'htmlContent', page, 'textContent', brut, 'tags', jsonb_build_array(genre)),
     headers := jsonb_build_object('Content-Type', 'application/json', 'accept', 'application/json', 'api-key', cle),
     timeout_milliseconds := 10000) into req;
   insert into prive.envois (genre, destinataire, requete) values (genre, dest, req);
@@ -82,9 +87,9 @@ begin
   if (select count(*) from prive.envois where genre = 'inscription' and le > now() - interval '1 day') >= 40 then return null; end if;
   select email into mel from auth.users where id = new.id;
   for a in select u.email from public.profils p join auth.users u on u.id = p.id where p.est_admin and p.statut = 'valide' loop
-    perform prive.envoyer('inscription', a.email, 'Nouvelle inscription : ' || new.prenom, new.prenom || ' veut rejoindre Boostaly',
-      '<p style="margin:0 0 10px"><b>E-mail :</b> ' || prive.html(mel) || '</p><p style="margin:0 0 10px"><b>Domaine :</b> ' || prive.html(new.domaine)
-      || '</p><p style="margin:0 0 10px"><b>Projet :</b> ' || prive.html(new.projet) || '</p>'
+    perform prive.envoyer('inscription', a.email, 'Nouvelle inscription : ' || new.prenom, new.prenom || ' veut rejoindre Boostaly.',
+      '<p style="margin:0 0 6px"><b>E-mail :</b> ' || prive.html(mel) || '</p><p style="margin:0 0 6px"><b>Domaine :</b> ' || prive.html(new.domaine)
+      || '</p><p style="margin:0 0 6px"><b>Projet :</b> ' || prive.html(new.projet) || '</p>'
       || case when new.besoin <> '' then '<p style="margin:0"><b>Ce qui bloque :</b> ' || prive.html(new.besoin) || '</p>' else '' end,
       'Voir et valider', prive.reglage('site') || '#admin', 'Tu reçois ce mail parce que tu es admin de Boostaly.');
   end loop;
@@ -100,8 +105,8 @@ language plpgsql security definer set search_path = '' as $$
 declare mel text;
 begin
   select email into mel from auth.users where id = new.id;
-  perform prive.envoyer('validation', mel, 'Ton accès Boostaly est ouvert', 'Bienvenue ' || new.prenom || ', ton compte est validé',
-    '<p style="margin:0">Tu peux maintenant choisir tes thèmes, publier ton premier post et écrire aux autres membres.</p>',
+  perform prive.envoyer('validation', mel, 'Ton accès Boostaly est ouvert', 'Salut ' || new.prenom || ',',
+    '<p style="margin:0 0 12px">Ton compte Boostaly est validé, bienvenue ! Tu peux maintenant choisir tes thèmes, publier ton premier post et écrire aux autres membres.</p>',
     'Entrer dans l’espace membre', prive.reglage('site') || '#entraide', 'Tu reçois ce mail parce que tu as créé un compte sur Boostaly.');
   return null;
 exception when others then raise warning 'Boostaly, mail validation : %', sqlerrm; return null;
@@ -195,8 +200,8 @@ begin
     end loop;
     if n > 0 then
       if n > 1 then sujet := 'Du nouveau pour toi sur Boostaly'; lien := site || '#entraide'; end if;
-      if prive.envoyer('alerte', m.email, sujet, 'Du nouveau pour toi, ' || m.prenom, corps, 'Voir sur Boostaly', lien,
-                       'Pour ne plus recevoir ces alertes, décoche-les dans ton profil sur Boostaly.')
+      if prive.envoyer('alerte', m.email, sujet, 'Salut ' || m.prenom || ',', corps, case when n > 1 then 'Tout voir sur Boostaly' when lien like '%#post-%' then 'Lire la réponse' else 'Lire le message' end, lien,
+                       'Tu peux couper ces alertes dans ton profil sur Boostaly.')
       then total := total + 1;
       else delete from prive.annonces a where a.membre = m.id and a.le = now(); end if;   -- pas parti : on réessaiera
     end if;
@@ -215,12 +220,12 @@ begin
   lien := prive.reglage('projet') || '/auth/v1/verify?token=' || (d->>'token_hash') || '&type=' || genre
           || '&redirect_to=' || replace(replace(replace(coalesce(nullif(d->>'redirect_to', ''), prive.reglage('site')), '%', '%25'), '&', '%26'), '#', '%23');
   if genre = 'recovery' then
-    ok := prive.envoyer('acces', event->'user'->>'email', 'Choisis un nouveau mot de passe', 'Mot de passe oublié',
-      '<p style="margin:0">Clique sur le bouton pour choisir un nouveau mot de passe. Le lien ne marche qu’une fois et expire bientôt.</p>',
+    ok := prive.envoyer('acces', event->'user'->>'email', 'Choisis un nouveau mot de passe', 'Salut,',
+      '<p style="margin:0 0 12px">Tu as demandé à changer ton mot de passe Boostaly. Clique sur le lien ci-dessous pour choisir un nouveau mot de passe. Il ne marche qu’une fois et expire bientôt.</p>',
       'Choisir un mot de passe', lien, 'Tu n’as rien demandé ? Ignore ce mail, ton mot de passe ne change pas.');
   else
-    ok := prive.envoyer('acces', event->'user'->>'email', 'Confirme ton adresse e-mail', 'Confirme ton adresse e-mail',
-      '<p style="margin:0">Clique sur le bouton pour confirmer que cette adresse est bien la tienne.</p>',
+    ok := prive.envoyer('acces', event->'user'->>'email', 'Confirme ton adresse e-mail', 'Salut,',
+      '<p style="margin:0 0 12px">Clique sur le lien ci-dessous pour confirmer que cette adresse est bien la tienne.</p>',
       'Confirmer', lien, 'Tu n’as rien demandé ? Ignore ce mail.');
   end if;
   if not ok then return jsonb_build_object('error', jsonb_build_object('http_code', 500, 'message', 'Error sending email')); end if;
